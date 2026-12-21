@@ -112,7 +112,7 @@ Environment variables:
 - Authorization requested at first start; requires macOS 26 + new Speech.framework APIs.
 
 ## Development
-Install the same checksum-verified SwiftFormat 0.63.1 and SwiftLint 0.65.1 used by CI with `bash scripts/install-linters.sh`, then add `$PWD/.build/linters` to `PATH`. Versions and archive checksums live in that script; update them together after checking both lint configurations.
+Install the same checksum-verified SwiftFormat 0.64.8 and SwiftLint 0.65.1 used by CI with `bash scripts/install-linters.sh`, then add `$PWD/.build/linters` to `PATH`. Versions and archive checksums live in that script; update them together after checking both lint configurations.
 
 - Format: `./scripts/format.sh` (uses this repository's `.swiftformat`)
 - Lint: `./scripts/lint.sh` (uses this repository's `.swiftlint.yml`)
