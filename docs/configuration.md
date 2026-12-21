@@ -28,16 +28,18 @@ Swabble reads `~/.config/swabble/config.json`. Use `--config /path/to/config.jso
 }
 ```
 
+The sample uses `en_US`. Setup uses the current system locale for `speech.localeIdentifier`.
+
 ## Audio
 
 `deviceIndex` and `deviceName` reserve the preferred input selection. Live selection is not wired yet; `serve` currently uses the system default input.
 
 ## Wake
 
-`enabled` controls wake-gating. The default wake word is `clawd`, with `claude` as an alias. Commands may expose a `--no-wake` path for direct testing.
+`enabled` controls wake-gating. The default wake word is `clawd`, with `claude` as an alias. Use `swabble serve --no-wake` to bypass the wake requirement for one session.
 
 ## Hook
 
-`command` is the executable to run. `args` are passed before the final rendered transcript argument. `${hostname}` in `prefix` is replaced before execution.
+`command` is the executable path. Setup leaves it empty. Set it before starting the daemon, for example to `/bin/echo` for a local test. `args` are passed before the final rendered transcript argument. `${hostname}` in `prefix` is replaced before execution.
 
 `cooldownSeconds`, `minCharacters`, and `timeoutSeconds` keep noisy partial transcripts from spamming the hook.

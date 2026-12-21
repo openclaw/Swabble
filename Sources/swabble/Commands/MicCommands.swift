@@ -3,35 +3,35 @@ import Commander
 import Foundation
 import Swabble
 
-@MainActor
-struct MicCommand: ParsableCommand {
+struct MicCommand: CLICommand {
+    static var children: [any CLICommand.Type] { [MicList.self, MicSet.self] }
+
     static var commandDescription: CommandDescription {
         CommandDescription(
             commandName: "mic",
             abstract: "Microphone management",
-            subcommands: [MicList.self, MicSet.self],
         )
     }
 }
 
-@MainActor
-struct MicList: ParsableCommand {
+struct MicList: CLICommand {
     static var commandDescription: CommandDescription {
         CommandDescription(commandName: "list", abstract: "List input devices")
     }
 
-    init() {}
-    init(parsed: ParsedValues) {}
-
-    mutating func run() async throws {
-        let session = AVCaptureDevice.DiscoverySession(
+    static var devices: [AVCaptureDevice] {
+        AVCaptureDevice.DiscoverySession(
             deviceTypes: [.microphone, .external],
             mediaType: .audio,
             position: .unspecified,
-        )
-        let devices = session.devices
+        ).devices
+    }
+
+    func run() async throws {
+        let devices = Self.devices
         if devices.isEmpty {
-            print("no audio inputs found"); return
+            print("no audio inputs found")
+            return
         }
         for (idx, device) in devices.enumerated() {
             print("[\(idx)] \(device.localizedName)")
@@ -39,34 +39,28 @@ struct MicList: ParsableCommand {
     }
 }
 
-@MainActor
-struct MicSet: ParsableCommand {
-    @Argument(help: "Device index from list") var index: Int = 0
-    @Option(name: .long("config"), help: "Path to config JSON") var configPath: String?
+struct MicSet: CLICommand {
+    @Argument(help: "Device index from list") var index: Int
+    @OptionGroup var config: ConfigOptions
 
     static var commandDescription: CommandDescription {
         CommandDescription(commandName: "set", abstract: "Save preferred input device index")
     }
 
     init() {}
-    init(parsed: ParsedValues) {
+    init(parsed: ParsedValues) throws {
         self.init()
-        if let value = parsed.positional.first, let intVal = Int(value) {
-            index = intVal
+        guard let value = parsed.positional.first, let index = Int(value) else {
+            throw ValidationError("Device index must be an integer")
         }
-        if let cfg = parsed.options["configPath"]?.last {
-            configPath = cfg
-        }
+        self.index = index
+        config = ConfigOptions(parsed: parsed)
     }
 
-    mutating func run() async throws {
-        var cfg = try ConfigLoader.load(at: configURL)
+    func run() async throws {
+        var cfg = try ConfigLoader.load(at: config.url)
         cfg.audio.deviceIndex = index
-        try ConfigLoader.save(cfg, at: configURL)
+        try ConfigLoader.save(cfg, at: config.url)
         print("saved preferred device index \(index); serve currently uses the system default input")
-    }
-
-    private var configURL: URL? {
-        configPath.map { URL(fileURLWithPath: $0) }
     }
 }

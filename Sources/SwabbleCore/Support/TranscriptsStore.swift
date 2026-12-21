@@ -5,7 +5,7 @@ public actor TranscriptsStore {
         let text: String
     }
 
-    public static let shared = TranscriptsStore(limit: 50)
+    public static let shared = TranscriptsStore()
 
     private var entries: [String] = []
     private let limit: Int
@@ -41,15 +41,12 @@ public actor TranscriptsStore {
             entries.removeFirst(entries.count - limit)
         }
         let encoder = JSONEncoder()
-        let lines = try entries.map { entry in
-            let data = try encoder.encode(Record(text: entry))
-            guard let line = String(data: data, encoding: .utf8) else {
-                throw CocoaError(.fileWriteInapplicableStringEncoding)
-            }
-            return line
+        var body = Data()
+        for entry in entries {
+            try body.append(encoder.encode(Record(text: entry)))
+            body.append(0x0A)
         }
-        let body = lines.isEmpty ? "" : lines.joined(separator: "\n") + "\n"
-        try body.write(to: fileURL, atomically: true, encoding: .utf8)
+        try body.write(to: fileURL, options: .atomic)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
     }
 

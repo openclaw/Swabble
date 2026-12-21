@@ -1,8 +1,7 @@
 import Commander
 import Foundation
 
-@MainActor
-struct HealthCommand: ParsableCommand {
+struct HealthCommand: CLICommand {
     @Flag(
         names: [.long("json"), .short("j"), .long("json-output")],
         help: "Emit machine-readable JSON output",
@@ -17,7 +16,7 @@ struct HealthCommand: ParsableCommand {
         jsonOutput = parsed.flags.contains("jsonOutput")
     }
 
-    mutating func run() async throws {
+    func run() async throws {
         print(jsonOutput ? #"{"status":"ok"}"# : "ok")
     }
 }

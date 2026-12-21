@@ -3,40 +3,28 @@ import Foundation
 import Speech
 import Swabble
 
-@MainActor
-struct DoctorCommand: ParsableCommand {
+struct DoctorCommand: CLICommand {
     static var commandDescription: CommandDescription {
         CommandDescription(commandName: "doctor", abstract: "Check Speech permission and config")
     }
 
-    @Option(name: .long("config"), help: "Path to config JSON") var configPath: String?
+    @OptionGroup var config: ConfigOptions
 
     init() {}
     init(parsed: ParsedValues) {
         self.init()
-        if let cfg = parsed.options["configPath"]?.last {
-            configPath = cfg
-        }
+        config = ConfigOptions(parsed: parsed)
     }
 
-    mutating func run() async throws {
+    func run() async throws {
         let auth = SFSpeechRecognizer.authorizationStatus()
         print("Speech auth: \(auth)")
         do {
-            _ = try ConfigLoader.load(at: configURL)
+            _ = try ConfigLoader.load(at: config.url)
             print("Config: OK")
         } catch {
             print("Config missing or invalid; run setup")
         }
-        let session = AVCaptureDevice.DiscoverySession(
-            deviceTypes: [.microphone, .external],
-            mediaType: .audio,
-            position: .unspecified,
-        )
-        print("Mics found: \(session.devices.count)")
-    }
-
-    private var configURL: URL? {
-        configPath.map { URL(fileURLWithPath: $0) }
+        print("Mics found: \(MicList.devices.count)")
     }
 }

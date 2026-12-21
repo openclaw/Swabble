@@ -19,7 +19,7 @@ func configRoundTrip() throws {
 @Test
 func configMissingThrows() {
     #expect(throws: ConfigError.missingConfig) {
-        _ = try ConfigLoader.load(at: FileManager.default.temporaryDirectory.appendingPathComponent("nope.json"))
+        _ = try ConfigLoader.load(at: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json"))
     }
 }
 
@@ -35,45 +35,17 @@ func configLoadOrCreateIfMissingWritesDefaultsWhenAbsent() throws {
     #expect(reloaded.wake.word == "clawd")
 }
 
-@Test
-func configLoadOrCreateIfMissingDoesNotOverwriteCorruptJSON() throws {
+@Test(arguments: ["{not-json", #"{"wake":"not-an-object"}"#, ""])
+func invalidConfigIsNeverOverwritten(_ contents: String) throws {
     let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
     defer { try? FileManager.default.removeItem(at: url) }
-
-    let corrupt = Data("{not-json".utf8)
-    try corrupt.write(to: url)
+    let original = Data(contents.utf8)
+    try original.write(to: url)
 
     #expect(throws: DecodingError.self) {
         _ = try ConfigLoader.loadOrCreateIfMissing(at: url)
     }
-    #expect(try Data(contentsOf: url) == corrupt)
-}
-
-@Test
-func configLoadOrCreateIfMissingDoesNotOverwriteUndecodableJSON() throws {
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
-    defer { try? FileManager.default.removeItem(at: url) }
-
-    let undecodable = Data(#"{"wake":"not-an-object"}"#.utf8)
-    try undecodable.write(to: url)
-
-    #expect(throws: DecodingError.self) {
-        _ = try ConfigLoader.loadOrCreateIfMissing(at: url)
-    }
-    #expect(try Data(contentsOf: url) == undecodable)
-}
-
-@Test
-func configLoadOrCreateIfMissingDoesNotOverwriteEmptyFile() throws {
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
-    defer { try? FileManager.default.removeItem(at: url) }
-
-    try Data().write(to: url)
-
-    #expect(throws: DecodingError.self) {
-        _ = try ConfigLoader.loadOrCreateIfMissing(at: url)
-    }
-    #expect(try Data(contentsOf: url).isEmpty)
+    #expect(try Data(contentsOf: url) == original)
 }
 
 @Test
@@ -148,13 +120,8 @@ func hookRunnerReportsTimeout() async {
         config.hook.timeoutSeconds = 0.1
         let runner = HookRunner(config: config)
 
-        do {
-            _ = try await runner.run(job: HookJob(text: "timeout", timestamp: Date()))
-            Issue.record("Expected hook timeout")
-        } catch let error as HookRunnerError {
-            #expect(error == .timedOut)
-        } catch {
-            Issue.record("Unexpected error: \(error)")
+        await #expect(throws: HookRunnerError.timedOut) {
+            try await runner.run(job: HookJob(text: "timeout", timestamp: Date()))
         }
     }
 }
@@ -170,13 +137,8 @@ func hookRunnerEscalatesWhenHookIgnoresTermination() async {
     let clock = ContinuousClock()
     let started = clock.now
 
-    do {
-        _ = try await runner.run(job: HookJob(text: "timeout", timestamp: Date()))
-        Issue.record("Expected hook timeout")
-    } catch let error as HookRunnerError {
-        #expect(error == .timedOut)
-    } catch {
-        Issue.record("Unexpected error: \(error)")
+    await #expect(throws: HookRunnerError.timedOut) {
+        try await runner.run(job: HookJob(text: "timeout", timestamp: Date()))
     }
     #expect(started.duration(to: clock.now) < .seconds(1))
 }
@@ -278,4 +240,24 @@ func transcriptsStorePreservesEntriesAndLimit() async throws {
     let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
     let permissions = attributes[.posixPermissions] as? NSNumber
     #expect(permissions?.intValue == 0o600)
+}
+
+@Test
+func transcriptLogUpgradesPlainTextAndSupportsZeroRetention() async throws {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".log")
+    defer { try? FileManager.default.removeItem(at: url) }
+    try Data("old\n".utf8).write(to: url)
+
+    let store = TranscriptsStore(fileURL: url)
+    try await store.append(text: "Café\nline")
+    let data = try Data(contentsOf: url)
+    #expect(data.last == 0x0A)
+    let records = try data.split(separator: 0x0A).map {
+        try JSONDecoder().decode([String: String].self, from: $0)
+    }
+    #expect(records == [["text": "old"], ["text": "Café\nline"]])
+
+    let empty = TranscriptsStore(limit: 0, fileURL: url)
+    try await empty.append(text: "discarded")
+    #expect(try Data(contentsOf: url).isEmpty)
 }
