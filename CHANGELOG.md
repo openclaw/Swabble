@@ -1,9 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.1.3 - 2026-12-21
 
-- Reject missing or malformed `mic set` indices without changing the saved preference. Require an input file for `transcribe` and report invalid `--max-length` values before opening it.
+**Highlights:** SRT subtitles keep their punctuation and exact timing, invalid `mic set` commands leave your saved preference intact, and documentation builds use a security-patched Node.js release.
+
 - Count spaces and punctuation when splitting SRT cues, keep punctuation at line breaks, and preserve exact millisecond timestamps.
+- Reject missing or malformed `mic set` indices without changing the saved preference. Require an input file for `transcribe` and report invalid `--max-length` values before opening it.
+- Use Node.js 26.15.1 for documentation tests and builds to address CVE-2026-143945. (#28, thanks @joshavant)
+- Update Commander to 0.3.1, SwiftFormat to 0.64.8, and the GitHub Actions used to build the docs.
 
 ## 0.1.2 - 2026-11-15
 

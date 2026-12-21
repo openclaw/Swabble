@@ -13,7 +13,7 @@ Swabble requires macOS 26 and the Speech.framework assets available on the targe
 
 ```bash
 for asset in swabble-macos.zip SHA256SUMS ASSET-INVENTORY.json SIGNING-MANIFEST.json RELEASE-NOTES.md; do
-  curl -fLO "https://github.com/openclaw/Swabble/releases/download/v0.1.2/$asset"
+  curl -fLO "https://github.com/openclaw/Swabble/releases/download/v0.1.3/$asset"
 done
 shasum -a 256 -c SHA256SUMS
 ditto -x -k swabble-macos.zip .
