@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Reject missing or malformed `mic set` indices without changing the saved preference. Require an input file for `transcribe` and report invalid `--max-length` values before opening it.
+- Count spaces and punctuation when splitting SRT cues, keep punctuation at line breaks, and preserve exact millisecond timestamps.
+
 ## 0.1.2 - 2026-11-15
 
 **Highlights:** Keeps launchd services working across bare or relative invocations and upgrades while preserving macOS 26 compatibility.

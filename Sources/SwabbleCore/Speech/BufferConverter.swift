@@ -2,9 +2,11 @@
 import Foundation
 
 final class BufferConverter {
-    private final class Box<T>: @unchecked Sendable { var value: T; init(_ value: T) {
-        self.value = value
-    } }
+    /// The converter may request input more than once during a synchronous conversion.
+    private final class Input: @unchecked Sendable {
+        var consumed = false
+    }
+
     enum ConverterError: Swift.Error {
         case failedToCreateConverter
         case failedToCreateConversionBuffer
@@ -18,7 +20,7 @@ final class BufferConverter {
         if inputFormat == format {
             return buffer
         }
-        if converter == nil || converter?.inputFormat != inputFormat || converter?.outputFormat != format {
+        if converter?.inputFormat != inputFormat || converter?.outputFormat != format {
             converter = AVAudioConverter(from: inputFormat, to: format)
             converter?.primeMethod = .none
         }
@@ -33,16 +35,15 @@ final class BufferConverter {
         }
 
         var nsError: NSError?
-        let consumed = Box(false)
-        let inputBuffer = buffer
+        let input = Input()
         let status = converter.convert(to: conversionBuffer, error: &nsError) { _, statusPtr in
-            if consumed.value {
+            if input.consumed {
                 statusPtr.pointee = .noDataNow
                 return nil
             }
-            consumed.value = true
+            input.consumed = true
             statusPtr.pointee = .haveData
-            return inputBuffer
+            return buffer
         }
         if status == .error {
             throw ConverterError.conversionFailed(nsError)

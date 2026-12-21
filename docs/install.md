@@ -37,7 +37,8 @@ cd swabble
 The development checks use SwiftFormat and SwiftLint:
 
 ```bash
-brew install swiftformat swiftlint
+bash scripts/install-linters.sh
+export PATH="$PWD/.build/linters:$PATH"
 ```
 
 ## Build

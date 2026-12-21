@@ -5,42 +5,28 @@ public enum OutputFormat: String {
     case txt
     case srt
 
-    public var needsAudioTimeRange: Bool {
-        switch self {
-        case .srt: true
-        default: false
-        }
-    }
+    public var needsAudioTimeRange: Bool { self == .srt }
 
     public func text(for transcript: AttributedString, maxLength: Int) -> String {
         switch self {
         case .txt:
-            return String(transcript.characters)
+            String(transcript.characters)
         case .srt:
-            func format(_ timeInterval: TimeInterval) -> String {
-                let ms = Int(timeInterval.truncatingRemainder(dividingBy: 1) * 1000)
-                let s = Int(timeInterval) % 60
-                let m = (Int(timeInterval) / 60) % 60
-                let h = Int(timeInterval) / 60 / 60
-                return String(format: "%0.2d:%0.2d:%0.2d,%0.3d", h, m, s, ms)
-            }
-
-            return transcript.sentences(maxLength: maxLength).compactMap { (sentence: AttributedString) -> (
-                CMTimeRange,
-                String
-            )? in
-                guard let timeRange = sentence.audioTimeRange else { return nil }
-                return (timeRange, String(sentence.characters))
-            }.enumerated().map { index, run in
-                let (timeRange, text) = run
+            transcript.sentences(maxLength: maxLength).enumerated().compactMap { index, sentence in
+                guard let time = sentence.audioTimeRange else { return nil }
+                let text = String(sentence.characters).trimmingCharacters(in: .whitespacesAndNewlines)
                 return """
-
                 \(index + 1)
-                \(format(timeRange.start.seconds)) --> \(format(timeRange.end.seconds))
-                \(text.trimmingCharacters(in: .whitespacesAndNewlines))
-
+                \(timestamp(time.start)) --> \(timestamp(time.end))
+                \(text)
                 """
-            }.joined().trimmingCharacters(in: .whitespacesAndNewlines)
+            }.joined(separator: "\n\n")
         }
+    }
+
+    private func timestamp(_ time: CMTime) -> String {
+        let ms = time.convertScale(1000, method: .roundTowardZero).value
+        let seconds = ms / 1000
+        return String(format: "%02lld:%02lld:%02lld,%03lld", seconds / 3600, seconds / 60 % 60, seconds % 60, ms % 1000)
     }
 }

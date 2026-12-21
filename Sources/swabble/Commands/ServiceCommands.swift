@@ -2,13 +2,13 @@ import Commander
 import Foundation
 import Swabble
 
-@MainActor
-struct ServiceRootCommand: ParsableCommand {
+struct ServiceRootCommand: CLICommand {
+    static var children: [any CLICommand.Type] { [ServiceInstall.self, ServiceUninstall.self, ServiceStatus.self] }
+
     static var commandDescription: CommandDescription {
         CommandDescription(
             commandName: "service",
-            abstract: "Manage launchd agent",
-            subcommands: [ServiceInstall.self, ServiceUninstall.self, ServiceStatus.self],
+            abstract: "launchd helper",
         )
     }
 }
@@ -40,44 +40,37 @@ private enum LaunchdHelper {
         let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
         try data.write(to: plistURL)
     }
-
-    static func removePlist() throws {
-        try FileSystem.removeItemIgnoringNotFound(at: plistURL)
-    }
 }
 
-@MainActor
-struct ServiceInstall: ParsableCommand {
+struct ServiceInstall: CLICommand {
     static var commandDescription: CommandDescription {
         CommandDescription(commandName: "install", abstract: "Install user launch agent")
     }
 
-    mutating func run() async throws {
+    func run() async throws {
         let exe = try absoluteExecutablePath()
         try LaunchdHelper.writePlist(executable: exe)
         print("launchctl load -w \(LaunchdHelper.plistURL.path)")
     }
 }
 
-@MainActor
-struct ServiceUninstall: ParsableCommand {
+struct ServiceUninstall: CLICommand {
     static var commandDescription: CommandDescription {
         CommandDescription(commandName: "uninstall", abstract: "Remove launch agent")
     }
 
-    mutating func run() async throws {
-        try LaunchdHelper.removePlist()
+    func run() async throws {
+        try FileSystem.removeItemIgnoringNotFound(at: LaunchdHelper.plistURL)
         print("launchctl bootout gui/$(id -u)/\(LaunchdHelper.label)")
     }
 }
 
-@MainActor
-struct ServiceStatus: ParsableCommand {
+struct ServiceStatus: CLICommand {
     static var commandDescription: CommandDescription {
         CommandDescription(commandName: "status", abstract: "Show launch agent status")
     }
 
-    mutating func run() async throws {
+    func run() async throws {
         if FileManager.default.fileExists(atPath: LaunchdHelper.plistURL.path) {
             print("plist present at \(LaunchdHelper.plistURL.path)")
         } else {

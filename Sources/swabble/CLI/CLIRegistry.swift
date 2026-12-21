@@ -2,72 +2,71 @@ import Commander
 import Foundation
 
 @MainActor
-enum CLIRegistry {
-    static var descriptors: [CommandDescriptor] {
-        let serveDesc = descriptor(for: ServeCommand.self)
-        let transcribeDesc = descriptor(for: TranscribeCommand.self)
-        let testHookDesc = descriptor(for: TestHookCommand.self)
-        let micList = descriptor(for: MicList.self)
-        let micSet = descriptor(for: MicSet.self)
-        let micRoot = CommandDescriptor(
-            name: "mic",
-            abstract: "Microphone management",
-            discussion: nil,
-            signature: CommandSignature(),
-            subcommands: [micList, micSet],
-        )
-        let serviceRoot = CommandDescriptor(
-            name: "service",
-            abstract: "launchd helper",
-            discussion: nil,
-            signature: CommandSignature(),
-            subcommands: [
-                descriptor(for: ServiceInstall.self),
-                descriptor(for: ServiceUninstall.self),
-                descriptor(for: ServiceStatus.self),
-            ],
-        )
-        let doctorDesc = descriptor(for: DoctorCommand.self)
-        let setupDesc = descriptor(for: SetupCommand.self)
-        let healthDesc = descriptor(for: HealthCommand.self)
-        let tailLogDesc = descriptor(for: TailLogCommand.self)
-        let startDesc = descriptor(for: StartCommand.self)
-        let stopDesc = descriptor(for: StopCommand.self)
-        let restartDesc = descriptor(for: RestartCommand.self)
-        let statusDesc = descriptor(for: StatusCommand.self)
+protocol CLICommand: ParsableCommand {
+    init(parsed: ParsedValues) throws
+    static var children: [any CLICommand.Type] { get }
+}
 
-        let root = CommandDescriptor(
-            name: "swabble",
-            abstract: "Speech hook daemon",
-            discussion: "Local wake-word → SpeechTranscriber → hook",
-            signature: CommandSignature(),
-            subcommands: [
-                serveDesc,
-                transcribeDesc,
-                testHookDesc,
-                micRoot,
-                serviceRoot,
-                doctorDesc,
-                setupDesc,
-                healthDesc,
-                tailLogDesc,
-                startDesc,
-                stopDesc,
-                restartDesc,
-                statusDesc,
-            ],
-        )
-        return [root]
+extension CLICommand {
+    init(parsed _: ParsedValues) {
+        self.init()
     }
 
-    private static func descriptor(for type: any ParsableCommand.Type) -> CommandDescriptor {
-        let sig = CommandSignature.describe(type.init())
+    static var children: [any CLICommand.Type] { [] }
+
+    static func descriptor() -> CommandDescriptor {
+        let description = commandDescription
         return CommandDescriptor(
-            name: type.commandDescription.commandName ?? "",
-            abstract: type.commandDescription.abstract,
-            discussion: type.commandDescription.discussion,
-            signature: sig,
-            subcommands: [],
+            name: description.commandName ?? "",
+            abstract: description.abstract,
+            discussion: description.discussion,
+            signature: CommandSignature.describe(Self()),
+            subcommands: children.map { $0.descriptor() },
         )
+    }
+}
+
+struct ConfigOptions: CommanderParsable {
+    @Option(name: .long("config"), help: "Path to config JSON") var configPath: String?
+
+    var url: URL? {
+        configPath.map { URL(fileURLWithPath: $0) }
+    }
+
+    init() {}
+
+    init(parsed: ParsedValues) {
+        configPath = parsed.options["configPath"]?.last
+    }
+}
+
+struct SwabbleCommand: CLICommand {
+    static var commandDescription: CommandDescription {
+        CommandDescription(
+            commandName: "swabble",
+            abstract: "Speech hook daemon",
+            discussion: "Local wake-word → SpeechTranscriber → hook",
+        )
+    }
+
+    static var children: [any CLICommand.Type] {
+        [
+            ServeCommand.self, TranscribeCommand.self, TestHookCommand.self,
+            MicCommand.self, ServiceRootCommand.self, DoctorCommand.self,
+            SetupCommand.self, HealthCommand.self, TailLogCommand.self,
+            StartCommand.self, StopCommand.self, RestartCommand.self, StatusCommand.self,
+        ]
+    }
+
+    static func dispatch(_ invocation: CommandInvocation) async throws {
+        var command: any CLICommand.Type = Self.self
+        for name in invocation.path.dropFirst() {
+            guard let child = command.children.first(where: { $0.commandDescription.commandName == name }) else {
+                throw CommanderProgramError.unknownCommand(name)
+            }
+            command = child
+        }
+        var instance = try command.init(parsed: invocation.parsedValues)
+        try await instance.run()
     }
 }

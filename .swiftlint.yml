@@ -36,6 +36,9 @@ disabled_rules:
   - file_header
   - todo
 
+trailing_comma:
+  mandatory_comma: true
+
 line_length:
   warning: 140
   error: 180

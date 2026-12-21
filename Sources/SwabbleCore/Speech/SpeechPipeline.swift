@@ -18,8 +18,7 @@ public enum SpeechPipelineError: Error {
 public actor SpeechPipeline {
     private struct UnsafeBuffer: @unchecked Sendable { let buffer: AVAudioPCMBuffer }
 
-    private var engine = AVAudioEngine()
-    private var transcriber: SpeechTranscriber?
+    private let engine = AVAudioEngine()
     private var analyzer: SpeechAnalyzer?
     private var inputContinuation: AsyncStream<AnalyzerInput>.Continuation?
     private var resultTask: Task<Void, Never>?
@@ -37,8 +36,6 @@ public actor SpeechPipeline {
             localeIdentifier: localeIdentifier,
             etiquette: etiquette,
         )
-        transcriber = transcriberModule
-
         guard let analyzerFormat = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriberModule])
         else {
             throw SpeechPipelineError.analyzerFormatUnavailable
@@ -68,14 +65,10 @@ public actor SpeechPipeline {
             throw error
         }
 
-        guard let transcriberForStream = transcriber else {
-            throw SpeechPipelineError.transcriberUnavailable
-        }
-
         return AsyncThrowingStream { continuation in
             self.resultTask = Task {
                 do {
-                    for try await result in transcriberForStream.results {
+                    for try await result in transcriberModule.results {
                         let seg = SpeechSegment(text: String(result.text.characters), isFinal: result.isFinal)
                         continuation.yield(seg)
                     }

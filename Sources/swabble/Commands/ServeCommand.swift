@@ -2,9 +2,8 @@ import Commander
 import Foundation
 import Swabble
 
-@MainActor
-struct ServeCommand: ParsableCommand {
-    @Option(name: .long("config"), help: "Path to config JSON") var configPath: String?
+struct ServeCommand: CLICommand {
+    @OptionGroup var config: ConfigOptions
     @Flag(name: .long("no-wake"), help: "Disable wake word") var noWake: Bool = false
 
     static var commandDescription: CommandDescription {
@@ -18,16 +17,12 @@ struct ServeCommand: ParsableCommand {
 
     init(parsed: ParsedValues) {
         self.init()
-        if parsed.flags.contains("noWake") {
-            noWake = true
-        }
-        if let cfg = parsed.options["configPath"]?.last {
-            configPath = cfg
-        }
+        noWake = parsed.flags.contains("noWake")
+        config = ConfigOptions(parsed: parsed)
     }
 
-    mutating func run() async throws {
-        var cfg = try ConfigLoader.loadOrCreateIfMissing(at: configURL)
+    func run() async throws {
+        var cfg = try ConfigLoader.loadOrCreateIfMissing(at: config.url)
         if noWake {
             cfg.wake.enabled = false
         }
@@ -66,10 +61,6 @@ struct ServeCommand: ParsableCommand {
             logger.error("serve error: \(error)")
             throw error
         }
-    }
-
-    private var configURL: URL? {
-        configPath.map { URL(fileURLWithPath: $0) }
     }
 
     private static func matchesWake(text: String, cfg: SwabbleConfig) -> Bool {

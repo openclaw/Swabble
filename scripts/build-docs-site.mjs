@@ -24,21 +24,18 @@ const sections = [
   ["Reference", ["spec.md"]],
 ];
 
-// Skip these from page generation (internal notes, generated subpages we don't want as their own
-// nav-less HTML files, etc.). Generated `commands/*.md` ARE built (deep-linkable) but only the
-// commands index appears in the sidebar.
 const buildExcludes = [/^refactor\//, /^commands\.generated\.md$/];
 
 fs.rmSync(outDir, { recursive: true, force: true });
 fs.mkdirSync(outDir, { recursive: true });
 
-const allPages = allMarkdown(docsDir).map((file) => {
+const allPages = filesWithExtension(docsDir, ".md").map((file) => {
   const rel = path.relative(docsDir, file).replaceAll(path.sep, "/");
   const raw = fs.readFileSync(file, "utf8");
   const { frontmatter, body } = parseFrontmatter(raw);
   const cleaned = stripStrayDirectives(body);
   const title = frontmatter.title || firstHeading(cleaned) || titleize(path.basename(rel, ".md"));
-  return { file, rel, title, outRel: outPath(rel, frontmatter), markdown: cleaned, frontmatter };
+  return { rel, title, outRel: outPath(rel, frontmatter), markdown: cleaned, frontmatter };
 });
 
 const pages = allPages.filter((page) => !buildExcludes.some((re) => re.test(page.rel)));
@@ -81,64 +78,22 @@ fs.writeFileSync(path.join(outDir, "llms.txt"), llmsTxt(), "utf8");
 console.log(`built docs site: ${path.relative(root, outDir)}`);
 
 function llmsTxt() {
-  const origin = docsOrigin();
-  const source = docsSourceUrl();
-  const name = typeof productName !== "undefined" ? productName : path.basename(root);
-  const description = typeof productDescription !== "undefined" ? productDescription : `${name} documentation index.`;
-  const install = docsInstallHint();
-  const docPages = docsLlmsPages().map((page) => `- ${page.title}: ${pageUrl(origin, page.outRel)}`);
+  const unique = new Map([...orderedPages, ...pages].map((page) => [page.outRel, page]));
   const lines = [
-    `# ${name}`,
+    `# ${productName}`,
     "",
-    description,
+    productDescription,
     "",
     "Canonical documentation:",
-    ...docPages,
+    ...Array.from(unique.values(), (page) => `- ${page.title}: ${pageCanonicalUrl(page)}`),
+    "",
+    "Install:",
+    `- ${installCommand}`,
+    "",
+    `Source: ${repoBase}`,
   ];
-  if (install) {
-    lines.push("", "Install:", `- ${install}`);
-  }
-  if (source) {
-    lines.push("", `Source: ${source}`);
-  }
   lines.push("", "Guidance for agents:", "- Prefer the canonical documentation URLs above over README excerpts or package metadata.", "- Fetch only the pages needed for the current task; this is an index, not a full-site corpus.");
   return `${lines.join("\n")}\n`;
-}
-
-function docsLlmsPages() {
-  const seen = new Set();
-  const ordered = typeof orderedPages !== "undefined" ? orderedPages : [];
-  return [...ordered, ...pages].filter((page) => page.outRel && !seen.has(page.outRel) && seen.add(page.outRel));
-}
-
-function docsOrigin() {
-  const value =
-    (typeof siteBase !== "undefined" && siteBase) ||
-    (typeof siteUrl !== "undefined" && siteUrl) ||
-    (typeof customDomain !== "undefined" && customDomain ? `https://${customDomain}` : "");
-  return value.replace(/\/$/, "");
-}
-
-function docsSourceUrl() {
-  if (typeof repoBase !== "undefined") return repoBase;
-  if (typeof repoUrl !== "undefined") return repoUrl;
-  if (typeof repoEditBase !== "undefined") return repoEditBase.replace(/\/edit\/main\/docs\/?$/, "");
-  return "";
-}
-
-function docsInstallHint() {
-  if (typeof installCommand !== "undefined") return installCommand;
-  if (typeof installLine !== "undefined") return installLine;
-  if (typeof installCmd !== "undefined") return installCmd;
-  if (typeof installSnippet !== "undefined") return installSnippet;
-  if (typeof brewInstall !== "undefined") return brewInstall;
-  return "";
-}
-
-function pageUrl(origin, outRel) {
-  const normalized = outRel === "index.html" ? "" : outRel.replace(/(?:^|\/)index\.html$/, (match) => match === "index.html" ? "" : "/");
-  if (!origin) return normalized || "index.html";
-  return normalized ? `${origin}/${normalized}` : `${origin}/`;
 }
 
 function copyStaticAsset(name) {
@@ -179,13 +134,13 @@ function normalizePermalink(value) {
   return v;
 }
 
-function allMarkdown(dir) {
+function filesWithExtension(dir, extension) {
   return fs
     .readdirSync(dir, { withFileTypes: true })
     .flatMap((entry) => {
       const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) return allMarkdown(full);
-      return entry.name.endsWith(".md") ? [full] : [];
+      if (entry.isDirectory()) return filesWithExtension(full, extension);
+      return entry.name.endsWith(extension) ? [full] : [];
     })
     .sort();
 }
@@ -476,7 +431,7 @@ function layout({ page, html, toc, prev, next, sectionName }) {
   const titleSuffix = home ? `${productName} — ${productTagline}` : `${page.title} — ${productName}`;
   const description = page.frontmatter.description || (home ? productDescription : `${page.title} — ${productName} CLI documentation.`);
   const canonicalUrl = pageCanonicalUrl(page);
-  const socialImage = siteBase ? `${siteBase}/social-card.svg` : `${rootPrefix}social-card.svg`;
+  const socialImage = `${siteBase}/social-card.svg`;
   const socialMeta = [
     ["link", "rel", "canonical", "href", canonicalUrl],
     ["meta", "property", "og:type", "content", "website"],
@@ -537,14 +492,13 @@ function layout({ page, html, toc, prev, next, sectionName }) {
 }
 
 function pageCanonicalUrl(page) {
-  if (!siteBase) return page.outRel;
   if (page.outRel === "index.html") return `${siteBase}/`;
   const rel = page.outRel.endsWith("/index.html") ? page.outRel.slice(0, -"index.html".length) : page.outRel;
   return `${siteBase}/${rel}`;
 }
 
 function tagHtml([tag, k1, v1, k2, v2]) {
-  return tag === "link" ? `<link ${k1}="${v1}" ${k2}="${escapeAttr(v2)}">` : `<meta ${k1}="${v1}" ${k2}="${escapeAttr(v2)}">`;
+  return `<${tag} ${k1}="${v1}" ${k2}="${escapeAttr(v2)}">`;
 }
 
 function pageNavHtml(prev, next, currentOutRel) {
@@ -567,20 +521,14 @@ function navHtml(currentPage) {
 
 function navTitle(page) {
   if (page.rel === "index.md") return "Overview";
-  if (page.rel === "commands/README.md") return "Command Index";
   return page.title.replace(/^`swabble\s*/, "").replace(/`$/, "");
 }
 
 function hrefToOutRel(targetOutRel, currentOutRel) {
   const currentDir = path.posix.dirname(currentOutRel);
-  if (targetOutRel.endsWith("/index.html")) {
-    const targetDir = targetOutRel.slice(0, -"index.html".length);
-    const rel = path.posix.relative(currentDir, targetDir || ".") || ".";
-    return rel.endsWith("/") ? rel : `${rel}/`;
-  }
-  if (targetOutRel === "index.html") {
-    const rel = path.posix.relative(currentDir, ".") || ".";
-    return rel.endsWith("/") ? rel : `${rel}/`;
+  if (path.posix.basename(targetOutRel) === "index.html") {
+    const rel = path.posix.relative(currentDir, path.posix.dirname(targetOutRel)) || ".";
+    return rel + "/";
   }
   return path.posix.relative(currentDir, targetOutRel) || path.posix.basename(targetOutRel);
 }
@@ -615,11 +563,6 @@ function highlightCode(code, lang) {
     return highlightShell(code);
   }
   if (language === "json" || language === "json5") return highlightJson(code);
-  if (language === "ts" || language === "typescript" || language === "js" || language === "javascript" || language === "tsx" || language === "jsx") {
-    return highlightJs(code);
-  }
-  if (language === "go" || language === "golang") return highlightGo(code);
-  if (language === "yaml" || language === "yml") return highlightYaml(code);
   return escapeHtml(code);
 }
 
@@ -687,65 +630,12 @@ function highlightJson(code) {
   ]);
 }
 
-function highlightJs(code) {
-  return withStash(code, [
-    [/\/\/[^\n]*/g, "hl-c"],
-    [/\/\*[\s\S]*?\*\//g, "hl-c"],
-    [/`(?:\\.|[^`\\])*`/g, "hl-s"],
-    [/"(?:\\.|[^"\\])*"/g, "hl-s"],
-    [/'(?:\\.|[^'\\])*'/g, "hl-s"],
-    [/\b(const|let|var|function|return|if|else|for|while|switch|case|break|continue|class|extends|new|import|from|export|default|async|await|try|catch|finally|throw|typeof|instanceof|interface|type|enum|as|of|in|null|undefined|true|false|this)\b/g, "hl-k"],
-    [/\b(\d+(?:\.\d+)?)\b/g, "hl-n"],
-  ]);
-}
-
-function highlightGo(code) {
-  return withStash(code, [
-    [/\/\/[^\n]*/g, "hl-c"],
-    [/\/\*[\s\S]*?\*\//g, "hl-c"],
-    [/`[^`]*`/g, "hl-s"],
-    [/"(?:\\.|[^"\\])*"/g, "hl-s"],
-    [/\b(package|import|func|return|if|else|for|range|switch|case|break|continue|default|type|struct|interface|map|chan|go|defer|select|var|const|nil|true|false|iota)\b/g, "hl-k"],
-    [/\b(\d+(?:\.\d+)?)\b/g, "hl-n"],
-  ]);
-}
-
-function highlightYaml(code) {
-  return code
-    .split("\n")
-    .map((line) => {
-      if (/^\s*#/.test(line)) return `<span class="hl-c">${escapeHtml(line)}</span>`;
-      const m = line.match(/^(\s*-?\s*)([A-Za-z0-9_.-]+)(\s*:)(.*)$/);
-      if (m) {
-        const [, lead, key, colon, rest] = m;
-        return `${escapeHtml(lead)}<span class="hl-k">${escapeHtml(key)}</span>${escapeHtml(colon)}${highlightYamlValue(rest)}`;
-      }
-      return escapeHtml(line);
-    })
-    .join("\n");
-}
-
-function highlightYamlValue(rest) {
-  if (!rest.trim()) return escapeHtml(rest);
-  const trimmed = rest.trim();
-  if (/^["'].*["']$/.test(trimmed)) {
-    return escapeHtml(rest.replace(trimmed, "")) + `<span class="hl-s">${escapeHtml(trimmed)}</span>`;
-  }
-  if (/^(true|false|null|~)$/i.test(trimmed)) {
-    return escapeHtml(rest.replace(trimmed, "")) + `<span class="hl-m">${escapeHtml(trimmed)}</span>`;
-  }
-  if (/^-?\d+(\.\d+)?$/.test(trimmed)) {
-    return escapeHtml(rest.replace(trimmed, "")) + `<span class="hl-n">${escapeHtml(trimmed)}</span>`;
-  }
-  return escapeHtml(rest);
-}
-
 function validateLinks(outputDir) {
   const failures = [];
   // Generated command pages embed literal placeholders like `(url)` / `(path)` from help text.
   // These are not real links, so skip them rather than fail the build.
   const placeholderHrefs = /^(url|path|file|dir|name)$/i;
-  for (const file of allHtml(outputDir)) {
+  for (const file of filesWithExtension(outputDir, ".html")) {
     const html = fs.readFileSync(file, "utf8");
     for (const match of html.matchAll(/href="([^"]+)"/g)) {
       const href = match[1];
@@ -773,15 +663,4 @@ function validateLinks(outputDir) {
   if (failures.length) {
     throw new Error(`broken docs links:\n${failures.join("\n")}`);
   }
-}
-
-function allHtml(dir) {
-  return fs
-    .readdirSync(dir, { withFileTypes: true })
-    .flatMap((entry) => {
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) return allHtml(full);
-      return entry.name.endsWith(".html") ? [full] : [];
-    })
-    .sort();
 }

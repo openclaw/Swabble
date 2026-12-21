@@ -21,10 +21,10 @@ Swabble listens on your Mac, waits for a wake word, transcribes with Apple Speec
 ```bash
 git clone https://github.com/openclaw/swabble.git
 cd swabble
-brew install swiftformat swiftlint
 swift run swabble setup
-swift run swabble serve
 ```
+
+Set `hook.command` in `~/.config/swabble/config.json` before running `swift run swabble serve`. See the [quickstart](quickstart.md) for a hook test.
 
 ## Local by design
 

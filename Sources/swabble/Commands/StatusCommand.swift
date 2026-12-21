@@ -2,9 +2,8 @@ import Commander
 import Foundation
 import Swabble
 
-@MainActor
-struct StatusCommand: ParsableCommand {
-    private struct Status: Codable {
+struct StatusCommand: CLICommand {
+    private struct Status: Encodable {
         let wakeEnabled: Bool
         let wakeWord: String
         let transcripts: [String]
@@ -14,7 +13,7 @@ struct StatusCommand: ParsableCommand {
         CommandDescription(commandName: "status", abstract: "Show daemon state")
     }
 
-    @Option(name: .long("config"), help: "Path to config JSON") var configPath: String?
+    @OptionGroup var config: ConfigOptions
     @Flag(
         names: [.long("json"), .short("j"), .long("json-output")],
         help: "Emit machine-readable JSON output",
@@ -23,24 +22,20 @@ struct StatusCommand: ParsableCommand {
     init() {}
     init(parsed: ParsedValues) {
         self.init()
-        if let cfg = parsed.options["configPath"]?.last {
-            configPath = cfg
-        }
+        config = ConfigOptions(parsed: parsed)
         jsonOutput = parsed.flags.contains("jsonOutput")
     }
 
-    mutating func run() async throws {
-        let cfg = try? ConfigLoader.load(at: configURL)
+    func run() async throws {
+        let cfg = try? ConfigLoader.load(at: config.url)
         let wake = cfg?.wake.word ?? "clawd"
         let wakeEnabled = cfg?.wake.enabled ?? false
         let latest = await Array(TranscriptsStore.shared.latest().suffix(3))
         if jsonOutput {
             let payload = Status(wakeEnabled: wakeEnabled, wakeWord: wake, transcripts: latest)
-            let data = try JSONEncoder().encode(payload)
-            guard let output = String(data: data, encoding: .utf8) else {
-                throw CocoaError(.fileWriteInapplicableStringEncoding)
-            }
-            print(output)
+            var data = try JSONEncoder().encode(payload)
+            data.append(0x0A)
+            try FileHandle.standardOutput.write(contentsOf: data)
             return
         }
         print("wake: \(wakeEnabled ? wake : "disabled")")
@@ -50,9 +45,5 @@ struct StatusCommand: ParsableCommand {
             print("last transcripts:")
             latest.forEach { print("- \($0)") }
         }
-    }
-
-    private var configURL: URL? {
-        configPath.map { URL(fileURLWithPath: $0) }
     }
 }

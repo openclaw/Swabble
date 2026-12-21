@@ -2,7 +2,7 @@ import Commander
 import Foundation
 
 enum CLIHelp {
-    static func render(arguments: [String], descriptors: [CommandDescriptor]) -> String? {
+    static func render(arguments: [String], root: CommandDescriptor) -> String? {
         let requestedPath: [String]
         if arguments.first == "help" {
             requestedPath = Array(arguments.dropFirst())
@@ -14,7 +14,7 @@ enum CLIHelp {
             return nil
         }
 
-        guard var descriptor = descriptors.first(where: { $0.name == "swabble" }) else { return nil }
+        var descriptor = root
         var path = [descriptor.name]
         for component in requestedPath {
             guard let child = descriptor.subcommands.first(where: { $0.name == component }) else { return nil }
@@ -30,14 +30,8 @@ enum CLIHelp {
             argument.isOptional ? "[<\(argument.label)>]" : "<\(argument.label)>"
         }
         let suffix = descriptor.subcommands.isEmpty ? arguments : ["<command>"]
-        // SwiftFormat's required collection comma conflicts with the lint preference.
-        // swiftlint:disable trailing_comma
-        var sections = [
-            "Usage: \((path + suffix).joined(separator: " "))",
-            "",
-            descriptor.abstract,
-        ]
-        // swiftlint:enable trailing_comma
+        let usage = (path + suffix).joined(separator: " ")
+        var sections = ["Usage: \(usage)", "", descriptor.abstract]
 
         if let discussion = descriptor.discussion, !discussion.isEmpty {
             sections += ["", discussion]

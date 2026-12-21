@@ -11,10 +11,10 @@ Run `swabble --help` or `swabble <command> --help` for the current command surfa
 
 - `setup` writes the default config JSON and refuses to replace an existing file unless passed `--force`.
 - `serve` starts the foreground microphone loop. It writes a default config only when the file is missing; a corrupt or unreadable file is reported and left unchanged.
-- `transcribe <file>` emits `txt` or `srt` file transcription.
+- `transcribe <file>` writes plain text by default. Use `--format srt` for subtitles and `--output <file>` to save them. `--max-length` takes a positive integer for SRT (default 40). It counts spaces and punctuation and keeps long words intact.
 - `test-hook "text"` invokes the configured hook.
 - `mic list` enumerates input devices.
-- `mic set <index>` saves a preferred input device index; `serve` still uses the system default input.
+- `mic set <index>` saves an integer index from `mic list`. Missing or malformed indices leave the config unchanged. `serve` still uses the system default input.
 - `doctor` checks Speech authorization and device availability.
 - `health` prints `ok`.
 - `tail-log` prints the last 10 transcripts.

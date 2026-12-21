@@ -5,6 +5,13 @@ description: "Format, lint, and test Swabble locally."
 
 # Development
 
+Install the same checksum-verified versions of SwiftFormat and SwiftLint as CI.
+
+```bash
+bash scripts/install-linters.sh
+export PATH="$PWD/.build/linters:$PATH"
+```
+
 ## Format
 
 ```bash
@@ -35,6 +42,7 @@ node --test scripts/build-docs-site.test.mjs
 swift build -c release
 .build/release/swabble health
 .build/release/swabble --help
+python3 scripts/test-cli.py .build/release/swabble
 python3 scripts/test-service-install.py .build/release/swabble
 ```
 
