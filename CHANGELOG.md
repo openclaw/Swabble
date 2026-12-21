@@ -1,5 +1,7 @@
 # Changelog
 
+## Unreleased
+
 ## 0.1.3 - 2026-12-21
 
 **Highlights:** SRT subtitles keep their punctuation and exact timing, invalid `mic set` commands leave your saved preference intact, and documentation builds use a security-patched Node.js release.
