@@ -9,6 +9,8 @@ Run `swabble --help` or `swabble <command> --help` for the current command surfa
 
 ## Commands
 
+Supply a nonblank value for every option and positional argument. Omit `--config` to use the default file. An explicit `status --config` path must point to a readable, valid config. Use `--help` anywhere before `--` to see help without running the command. To send the literal text `--help` to a hook, run `swabble test-hook -- --help`.
+
 - `setup` writes the default config JSON and refuses to replace an existing file unless passed `--force`.
 - `serve` starts the foreground microphone loop. It writes a default config only when the file is missing; a corrupt or unreadable file is reported and left unchanged.
 - `transcribe <file>` writes plain text by default. Use `--format srt` for subtitles and `--output <file>` to save them. `--max-length` takes a positive integer for SRT (default 40). It counts spaces and punctuation and keeps long words intact.
@@ -26,7 +28,7 @@ Run `swabble --help` or `swabble <command> --help` for the current command surfa
 
 `service uninstall` removes the plist before printing the bootout instruction. An already-missing plist is harmless; other removal failures are reported as errors.
 
-Set `SWABBLE_LAUNCH_AGENTS_DIR` to use a different plist directory for `service install`, `uninstall`, and `status`, for example when testing without modifying your usual LaunchAgents directory. Installation creates the directory if needed.
+Set `SWABBLE_LAUNCH_AGENTS_DIR` to use a different plist directory for `service install`, `uninstall`, and `status`, for example when testing without modifying your usual LaunchAgents directory. Installation creates the directory if needed. Leave the variable unset to use the default. An empty or whitespace-only override is an error.
 
 ## Examples
 

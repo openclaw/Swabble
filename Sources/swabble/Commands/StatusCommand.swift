@@ -27,7 +27,11 @@ struct StatusCommand: CLICommand {
     }
 
     func run() async throws {
-        let cfg = try? ConfigLoader.load(at: config.url)
+        let cfg: SwabbleConfig? = if let url = config.url {
+            try ConfigLoader.load(at: url)
+        } else {
+            try? ConfigLoader.load(at: nil)
+        }
         let wake = cfg?.wake.word ?? "clawd"
         let wakeEnabled = cfg?.wake.enabled ?? false
         let latest = await Array(TranscriptsStore.shared.latest().suffix(3))

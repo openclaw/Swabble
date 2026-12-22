@@ -11,7 +11,7 @@ The thin caller uses `openclaw/release-workflows/.github/workflows/release-swift
 
 ## Prepare a release
 
-Finalize one dated `## X.Y.Z - YYYY-MM-DD` section in `CHANGELOG.md`, preserving contributor credit. Synchronize `Sources/swabble/Version.swift` and versioned documentation. Land the preparation PR and wait for successful **push CI on that exact main commit**.
+Finalize one dated `## X.Y.Z - YYYY-MM-DD` section in `CHANGELOG.md`, preserving contributor credit. Keep an empty `## Unreleased` heading above it in the same PR. Actions cannot open a follow-up PR in this repository. Synchronize `Sources/swabble/Version.swift` and versioned documentation. Land the preparation PR and wait for successful **push CI on that exact main commit**.
 
 Only after release authorization, push a signed annotated `vX.Y.Z` tag at a commit reachable from protected main. The signature must verify against `.github/release-allowed-signers`. The pipeline never creates or moves tags and refuses any existing GitHub Release, including a draft. After a partial publish failure, inspect and resolve the existing draft explicitly; a rerun cannot overwrite it.
 
@@ -44,4 +44,4 @@ Set `MACOS_SIGNING_P12`, `MACOS_SIGNING_P12_PASSWORD`, `ASC_KEY_ID`, `ASC_ISSUER
 
 Keep local read-only metadata, artifact, and historical-release verification helpers for diagnosis. The former self-contained source validator, CI verifier, keychain tests, and workflow-specific architecture tests have been removed; the shared archetype tests those boundaries. `scripts/test-release-caller.py` checks the thin caller and its metadata/build contracts. Existing `verify-macos-release.sh` and download helpers remain readers for historical schema-1 releases; they do not validate the new archetype inventory.
 
-After a successful authorized release, compare GitHub notes and checksums with the finalized changelog, then open the next `Unreleased` section in a separate reviewed change. Infrastructure migrations do not add product changelog entries.
+After a successful authorized release, compare GitHub notes and checksums with the finalized changelog and confirm that `Unreleased` is still present. Infrastructure migrations do not add product changelog entries.
