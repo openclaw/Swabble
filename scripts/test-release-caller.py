@@ -50,6 +50,22 @@ class ReleaseCallerTests(unittest.TestCase):
         self.assertEqual(subprocess.run([script, 'v' + VERSION], capture_output=True).returncode, 0)
         self.assertNotEqual(subprocess.run([script, 'v999.0.0'], capture_output=True).returncode, 0)
 
+    def test_release_preparation_keeps_unreleased_section(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in ['scripts/check-release-version.sh', 'scripts/release.py', 'Sources/swabble/Version.swift']:
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(ROOT / name, root / name)
+            notes = f'## {VERSION} - 2026-12-21\n\n- Fix\n'
+            heading = '## Unreleased\n\n'
+            for sections in (notes, notes + heading, heading + heading + notes):
+                with self.subTest(sections=sections):
+                    (root / 'CHANGELOG.md').write_text('# Changelog\n\n' + sections)
+                    result = subprocess.run([root / 'scripts/check-release-version.sh', VERSION],
+                                            capture_output=True, text=True)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn('Unreleased', result.stderr)
+
     def test_output_directory_adapter(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

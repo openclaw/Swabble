@@ -66,7 +66,18 @@ struct SwabbleCommand: CLICommand {
             }
             command = child
         }
-        var instance = try command.init(parsed: invocation.parsedValues)
+        let parsed = invocation.parsedValues
+        let signature = invocation.descriptor.signature.flattened()
+        for option in signature.options {
+            let values = parsed.options[option.label] ?? []
+            guard values.contains(where: { $0.allSatisfy(\.isWhitespace) }) else { continue }
+            let name = CLIHelp.render(names: option.names) ?? option.label
+            throw ValidationError("\(name) must not be blank")
+        }
+        for (argument, value) in zip(signature.arguments, parsed.positional) where value.allSatisfy(\.isWhitespace) {
+            throw ValidationError("\(argument.label) must not be blank")
+        }
+        var instance = try command.init(parsed: parsed)
         try await instance.run()
     }
 }

@@ -16,8 +16,11 @@ struct ServiceRootCommand: CLICommand {
 private enum LaunchdHelper {
     static let label = "com.swabble.agent"
 
-    static var plistURL: URL {
-        if let override = ProcessInfo.processInfo.environment["SWABBLE_LAUNCH_AGENTS_DIR"], !override.isEmpty {
+    static func plistURL() throws -> URL {
+        if let override = ProcessInfo.processInfo.environment["SWABBLE_LAUNCH_AGENTS_DIR"] {
+            guard !override.allSatisfy(\.isWhitespace) else {
+                throw ValidationError("SWABBLE_LAUNCH_AGENTS_DIR must not be blank")
+            }
             return URL(fileURLWithPath: override, isDirectory: true)
                 .appendingPathComponent("\(label).plist")
         }
@@ -26,7 +29,7 @@ private enum LaunchdHelper {
             .appendingPathComponent("Library/LaunchAgents/\(label).plist")
     }
 
-    static func writePlist(executable: String) throws {
+    static func writePlist(executable: String, to plistURL: URL) throws {
         try FileManager.default.createDirectory(
             at: plistURL.deletingLastPathComponent(),
             withIntermediateDirectories: true,
@@ -49,8 +52,9 @@ struct ServiceInstall: CLICommand {
 
     func run() async throws {
         let exe = try absoluteExecutablePath()
-        try LaunchdHelper.writePlist(executable: exe)
-        print("launchctl load -w \(LaunchdHelper.plistURL.path)")
+        let url = try LaunchdHelper.plistURL()
+        try LaunchdHelper.writePlist(executable: exe, to: url)
+        print("launchctl load -w \(url.path)")
     }
 }
 
@@ -60,7 +64,7 @@ struct ServiceUninstall: CLICommand {
     }
 
     func run() async throws {
-        try FileSystem.removeItemIgnoringNotFound(at: LaunchdHelper.plistURL)
+        try FileSystem.removeItemIgnoringNotFound(at: LaunchdHelper.plistURL())
         print("launchctl bootout gui/$(id -u)/\(LaunchdHelper.label)")
     }
 }
@@ -71,8 +75,9 @@ struct ServiceStatus: CLICommand {
     }
 
     func run() async throws {
-        if FileManager.default.fileExists(atPath: LaunchdHelper.plistURL.path) {
-            print("plist present at \(LaunchdHelper.plistURL.path)")
+        let url = try LaunchdHelper.plistURL()
+        if FileManager.default.fileExists(atPath: url.path) {
+            print("plist present at \(url.path)")
         } else {
             print("launchd plist not installed")
         }

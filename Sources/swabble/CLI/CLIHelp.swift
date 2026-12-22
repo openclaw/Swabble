@@ -3,20 +3,18 @@ import Foundation
 
 enum CLIHelp {
     static func render(arguments: [String], root: CommandDescriptor) -> String? {
-        let requestedPath: [String]
-        if arguments.first == "help" {
-            requestedPath = Array(arguments.dropFirst())
-        } else if arguments.last == "--help" || arguments.last == "-h" {
-            requestedPath = Array(arguments.dropLast())
-        } else if arguments.isEmpty {
-            requestedPath = []
-        } else {
+        let helpCommand = arguments.first == "help"
+        let options = arguments.prefix { $0 != "--" }
+        guard arguments.isEmpty || helpCommand || options.contains("--help") || options.contains("-h") else {
             return nil
         }
 
         var descriptor = root
         var path = [descriptor.name]
-        for component in requestedPath {
+        for component in options.dropFirst(helpCommand ? 1 : 0) {
+            if !helpCommand, descriptor.subcommands.isEmpty || component == "--help" || component == "-h" {
+                break
+            }
             guard let child = descriptor.subcommands.first(where: { $0.name == component }) else { return nil }
             descriptor = child
             path.append(component)
@@ -57,7 +55,7 @@ enum CLIHelp {
         return sections.joined(separator: "\n")
     }
 
-    private static func render(names: [CommanderName]) -> String? {
+    static func render(names: [CommanderName]) -> String? {
         let visible = names.compactMap { name -> String? in
             switch name {
             case let .short(value): "-\(value)"
