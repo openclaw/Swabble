@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.1.4 - 2026-12-22
+
+**Highlights:** A blank launch-agent directory can no longer target your default agent, and `status` now reports errors in the config file you specify.
+
 - Reject blank CLI values and launch-agent directory overrides, and report invalid explicit config files in `status`.
 - Show subcommand help even when arguments are present, preserving literal `--help` after `--`.
 
