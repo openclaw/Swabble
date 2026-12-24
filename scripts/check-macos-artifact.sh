@@ -7,14 +7,6 @@ if [[ $# -ne 1 ]]; then
 fi
 
 ARTIFACT="$1"
-ARCHES_VALUE=${ARCHES:-"arm64 x86_64"}
-read -r -a ARCH_LIST <<< "$ARCHES_VALUE"
-
-if [[ ${#ARCH_LIST[@]} -eq 0 ]]; then
-  echo "ARCHES must include at least one architecture" >&2
-  exit 1
-fi
-
 TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/swabble-artifact.XXXXXX")"
 cleanup() {
   rm -rf "$TMP_DIR"
@@ -33,8 +25,9 @@ if [[ ! -f "$BINARY" ]]; then
   exit 1
 fi
 
-for ARCH in "${ARCH_LIST[@]}"; do
-  lipo "$BINARY" -verify_arch "$ARCH"
-done
-lipo -info "$BINARY"
+architectures="$(lipo -archs "$BINARY")"
+if [[ "$architectures" != arm64 ]]; then
+  echo "Expected arm64 only, found $architectures" >&2
+  exit 1
+fi
 file "$BINARY"

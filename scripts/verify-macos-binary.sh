@@ -33,10 +33,20 @@ for token_name in \
 done
 
 actual_architectures="$($LIPO_BIN -archs "$BINARY")"
-actual_architectures="$(printf '%s\n' "$actual_architectures" | tr ' ' '\n' | LC_ALL=C sort | xargs)"
-expected_architectures="$(printf '%s\n' "$RELEASE_ARCHITECTURES" | tr ' ' '\n' | LC_ALL=C sort | xargs)"
-if [[ "$actual_architectures" != "$expected_architectures" ]]; then
-  echo "Unexpected architectures: $actual_architectures (expected $expected_architectures)" >&2
+# Only the two immutable schema-1 releases use the historical verifier.
+case "$VERSION" in
+  0.1.0) historical_sha=d30b1e9845dac768ab2ac2877059418b79e43fd599cf3970bb71e7b568893ce1 ;;
+  0.1.1) historical_sha=91a05273908d296305d6c41089cc2d39824777479d5642ca25f018ac954a28b3 ;;
+  *) historical_sha="" ;;
+esac
+if [[ -n "$historical_sha" ]]; then
+  [[ "$(shasum -a 256 "$BINARY" | awk '{print $1}')" == "$historical_sha" ]] || {
+    echo "Unexpected historical binary for $VERSION" >&2
+    exit 1
+  }
+  [[ " $actual_architectures " == *' arm64 '* ]] || exit 1
+elif [[ "$actual_architectures" != "$RELEASE_ARCHITECTURES" ]]; then
+  echo "Expected arm64 only, found $actual_architectures" >&2
   exit 1
 fi
 
@@ -47,7 +57,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-read -r -a architectures <<<"$RELEASE_ARCHITECTURES"
+read -r -a architectures <<<"$actual_architectures"
 for architecture in "${architectures[@]}"; do
   "$CODESIGN_BIN" --verify --strict --verbose=2 --arch "$architecture" "$BINARY"
   "$CODESIGN_BIN" --verify --strict --verbose=2 --arch "$architecture" \

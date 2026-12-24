@@ -142,7 +142,6 @@ expected_values = {
     "repository": repository,
     "identifier": identifier,
     "teamIdentifier": team_identifier,
-    "architectures": ["arm64", "x86_64"],
 }
 for key, expected in expected_values.items():
     if value[key] != expected:
@@ -183,5 +182,12 @@ extract_dir="$work/extracted"
 mkdir "$extract_dir"
 ditto -x -k "$artifact" "$extract_dir"
 
+python3 - "$inventory" "$(lipo -archs "$extract_dir/swabble")" <<'PY'
+import json
+import sys
+with open(sys.argv[1], encoding="utf-8") as handle:
+    if json.load(handle)["architectures"] != sorted(sys.argv[2].split()):
+        raise SystemExit("inventory architectures do not match the executable")
+PY
 "$VERIFY_BINARY" "$extract_dir/swabble" "$VERSION"
 echo "Verified exact release asset inventory for $TAG"

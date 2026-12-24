@@ -20,5 +20,5 @@ targets: [
 ]
 ```
 
-The package is macOS 26-only and uses Swift 6.2 language mode.
+Swabble supports Apple Silicon Macs running macOS 26 or later and uses Swift 6.2 language mode.
 
