@@ -2,11 +2,11 @@
 
 ![Swabble banner](docs/assets/readme-banner.jpg)
 
-Swabble listens for a wake word on macOS 26 or later and runs a command with the transcript. Apple's Speech framework transcribes audio on the Mac. macOS may download speech assets on first use. Your command controls what happens to the text.
+Swabble listens for a wake word on Apple Silicon Macs running macOS 26 or later and runs a command with the transcript. Apple's Speech framework transcribes audio on the Mac. macOS may download speech assets on first use. Your command controls what happens to the text.
 
 ## Install
 
-Download the signed and notarized universal binary from [GitHub Releases](https://github.com/openclaw/Swabble/releases/latest) or [build from source](https://swabble.ai/install.html) with Swift 6.2 or later.
+Download the signed and notarized arm64 binary from [GitHub Releases](https://github.com/openclaw/Swabble/releases/latest) or [build from source](https://swabble.ai/install.html) with Swift 6.2 or later. For Intel Macs, use [Swabble 0.1.4](https://github.com/openclaw/Swabble/releases/tag/v0.1.4).
 
 ## Try a hook
 

@@ -39,12 +39,15 @@ node --test scripts/build-docs-site.test.mjs
 ## Release build and smoke test
 
 ```bash
-swift build -c release
-.build/release/swabble health
-.build/release/swabble --help
-python3 scripts/test-cli.py .build/release/swabble
-python3 scripts/test-service-install.py .build/release/swabble
+OUTPUT_DIR="$PWD/dist" scripts/build-release.sh
+lipo -archs dist/swabble
+dist/swabble health
+dist/swabble --help
+python3 scripts/test-cli.py dist/swabble
+python3 scripts/test-service-install.py dist/swabble
 ```
+
+Use Xcode 27 on Apple Silicon for the release build. The architecture check must print only `arm64`.
 
 CI runs on `xcode-27` with the image's Xcode 27, runs the docs-builder regression tests with Node 26, installs SwiftFormat and SwiftLint, then runs formatting, linting, Swift tests, a release build, and CLI smoke checks. The deployment target remains macOS 26.
 

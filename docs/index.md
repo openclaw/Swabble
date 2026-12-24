@@ -10,7 +10,7 @@ Swabble listens on your Mac, waits for a wake word, transcribes with Apple Speec
 
 ## What it does
 
-- Runs on macOS 26 with Swift 6.2 and Apple's on-device speech APIs.
+- Runs on Apple Silicon Macs with macOS 26 or later, Swift 6.2 and Apple's on-device speech APIs.
 - Uses `clawd` by default, with `claude` as an alias.
 - Runs any configured command after wake-gating, cooldown, and minimum-length checks.
 - Persists recent transcripts locally for status and debugging.

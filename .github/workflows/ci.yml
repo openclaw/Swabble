@@ -66,10 +66,10 @@ jobs:
       - name: Release build and CLI smoke test
         run: |
           set -euo pipefail
-          swift build -c release
+          OUTPUT_DIR="$RUNNER_TEMP/swabble-release" scripts/build-release.sh
           smoke_dir="$RUNNER_TEMP/swabble-smoke"
           config="$smoke_dir/config.json"
-          binary=".build/release/swabble"
+          binary="$RUNNER_TEMP/swabble-release/swabble"
           test "$("$binary" --version)" = "$(python3 scripts/release.py version)"
           test "$("$binary" health)" = "ok"
           test "$("$binary" health --json)" = '{"status":"ok"}'
@@ -80,9 +80,9 @@ jobs:
             echo "setup unexpectedly replaced an existing config" >&2
             exit 1
           fi
-          "$binary" status --config "$config" --json | grep -q '"wakeEnabled":true'
+          "$binary" status --config "$config" --json | grep '"wakeEnabled":true' >/dev/null
           plutil -replace hook.command -string /usr/bin/true "$config"
-          "$binary" test-hook hi --config "$config" | grep -q '^hook invoked$'
-          "$binary" --help | grep -q '^Usage: swabble <command>$'
+          "$binary" test-hook hi --config "$config" | grep '^hook invoked$' >/dev/null
+          "$binary" --help | grep '^Usage: swabble <command>$' >/dev/null
           python3 scripts/test-cli.py "$binary"
           python3 scripts/test-service-install.py "$binary"
