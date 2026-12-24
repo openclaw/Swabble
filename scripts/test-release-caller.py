@@ -9,13 +9,32 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parent.parent
-WORKFLOW = json.loads(subprocess.check_output([
-    'ruby', '-rpsych', '-rjson', '-e',
-    'puts JSON.generate(Psych.safe_load(File.read(ARGV[0])))',
-    str(ROOT / '.github/workflows/release.yml')], text=True))
+
+
+def workflow(name):
+    return json.loads(subprocess.check_output([
+        'ruby', '-rpsych', '-rjson', '-e',
+        'puts JSON.generate(Psych.safe_load(File.read(ARGV[0])))',
+        str(ROOT / '.github/workflows' / name)], text=True))
+
+
+WORKFLOW = workflow('release.yml')
 CALLER = WORKFLOW['jobs']['release']
 BINARY = CALLER['with']['binary-name']
 VERSION = WORKFLOW['true']['workflow_dispatch']['inputs']['version']['default']
+
+
+class PagesWorkflowTests(unittest.TestCase):
+    def test_deploy_waits_for_the_site_artifact(self):
+        jobs = workflow('pages.yml')['jobs']
+        deploy = jobs['deploy']
+        self.assertEqual(deploy.get('needs'), 'build')
+        self.assertEqual(deploy['environment']['name'], 'github-pages')
+        self.assertTrue(any(step.get('uses', '').startswith('actions/deploy-pages@') for step in deploy['steps']))
+        build = jobs['build']
+        self.assertEqual(build['permissions'], {'contents': 'read'})
+        upload, = [step for step in build['steps'] if step.get('uses', '').startswith('actions/upload-pages-artifact@')]
+        self.assertEqual(upload['with']['path'], 'dist/docs-site')
 
 
 class ReleaseCallerTests(unittest.TestCase):

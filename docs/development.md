@@ -36,6 +36,9 @@ Run the docs-builder regression tests with Node 26:
 node --test scripts/build-docs-site.test.mjs
 ```
 
+The Pages workflow builds and uploads `dist/docs-site` in a read-only job.
+The deployment job waits for that job to finish before looking up the artifact.
+
 ## Release build and smoke test
 
 ```bash
