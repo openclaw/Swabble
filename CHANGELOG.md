@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Intel Macs are no longer supported. 0.1.4 is the last version that runs on them.
+- Give routine Swift and GitHub Actions dependency releases seven days before Dependabot proposes updates.
 
 ## 0.1.4 - 2026-12-22
 
